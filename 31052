@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ሳተላይት ምስሎች - ለስለላ ተቋማት (እውነተኛ አሰራር)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      min-height: 100vh; padding: 20px; color: #333;
+    }
+    .container {
+      max-width: 1400px; margin: 0 auto; background: white;
+      border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+    header {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white; padding: 30px; text-align: center;
+    }
+    header h1 { font-size: 2.5em; margin-bottom: 10px; }
+    .controls {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 15px; padding: 20px; background: #f5f5f5; border-bottom: 2px solid #ddd;
+    }
+    .control-group { display: flex; flex-direction: column; }
+    .control-group label { margin-bottom: 5px; font-weight: 600; font-size: 0.95em; }
+    .control-group select, .control-group input {
+      padding: 10px; border: 2px solid #667eea; border-radius: 5px;
+      font-size: 0.95em; background: white;
+    }
+    .control-group select:disabled, .control-group input:disabled {
+      background: #e0e0e0; opacity: 0.6; cursor: not-allowed;
+    }
+    .btn {
+      padding: 10px 20px; background: #667eea; color: white;
+      border: none; border-radius: 5px; cursor: pointer; font-weight: 600;
+      transition: all 0.3s; align-self: flex-end;
+    }
+    .btn:hover { background: #764ba2; transform: translateY(-2px); }
+    .btn-secondary { background: #27ae60; }
+    .btn-secondary:hover { background: #229954; }
+    .content { padding: 30px; }
+    #map { width: 100%; height: 400px; margin-bottom: 30px; border-radius: 10px; border: 2px solid #ddd; }
+    .image-container h3 { margin-bottom: 15px; color: #667eea; font-size: 1.3em; }
+    #image-gallery {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 20px;
+    }
+    .image-card {
+      background: #f9f9f9; border: 1px solid #ddd; border-radius: 8px;
+      overflow: hidden; transition: transform 0.3s; cursor: pointer;
+    }
+    .image-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    .image-card img { width: 100%; height: 200px; object-fit: cover; }
+    .image-card-info { padding: 15px; }
+    .image-card-info p { margin: 5px 0; font-size: 0.9em; color: #666; }
+    .image-card-info strong { color: #667eea; }
+    .stats {
+      background: #f0f0f0; padding: 20px; border-radius: 8px; margin-top: 30px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;
+    }
+    .stats h3 { grid-column: 1 / -1; color: #667eea; margin-bottom: 10px; }
+    .stat-item { background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea; }
+    .stat-item strong { font-size: 1.5em; color: #667eea; }
+    .loading { text-align: center; padding: 20px; color: #667eea; font-weight: bold; }
+    .modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center;
+    }
+    .modal.active { display: flex; }
+    .modal-content {
+      background: white; padding: 30px; border-radius: 10px; max-width: 800px;
+      width: 90%; max-height: 80vh; overflow-y: auto; text-align: center;
+    }
+    .modal-close { float: right; cursor: pointer; font-size: 2em; color: #666; }
+    .modal-close:hover { color: #667eea; }
+    .error { background: #ffebee; color: #c62828; padding: 15px; border-radius: 5px; display: none; }
+    .success { background: #e8f5e9; color: #2e7d32; padding: 15px; border-radius: 5px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🛰️ ሳተላይት ምስሎች - ለስለላ ተቋማት </h1>
+      <p>2018-2026 • የነበሩ እውነተኛ የቪድዮ እና ምስሎች</p>
+    </header>
+
+    <div class="controls">
+      <div class="control-group">
+        <label for="year-select">ዓመት:</label>
+        <select id="year-select"><option value="">ምረጥ</option></select>
+      </div>
+      <div class="control-group">
+        <label for="month-select">ወር:</label>
+        <select id="month-select" disabled><option value="">ምረጥ</option></select>
+      </div>
+      <div class="control-group">
+        <label for="day-select">ቀን:</label>
+        <select id="day-select" disabled><option value="">ምረጥ</option></select>
+      </div>
+      <div class="control-group">
+        <label for="location-select">ቦታ:</label>
+        <select id="location-select">
+          <option value="">ሁሉም</option>
+          <option value="አዲስ አበባ">አዲስ አበባ</option>
+          <option value="መቀሌ">መቀሌ</option>
+          <option value="አስመራ">አስመራ</option>
+          <option value="ድሬዳዋ">ድሬዳዋ</option>
+        </select>
+      </div>
+      <button id="search-btn" class="btn">ፈልግ</button>
+      <button id="load-all-btn" class="btn btn-secondary">ሁሉንም አሳይ</button>
+    </div>
+
+    <div class="error" id="error-msg"></div>
+    <div class="success" id="success-msg"></div>
+
+    <div class="content">
+      <div id="map"></div>
+      <div class="image-container">
+        <h3>ሳተላይት ምስሎች</h3>
+        <div id="image-gallery"></div>
+      </div>
+      <div class="stats">
+        <h3>📊 ስታቲስቲክስ</h3>
+        <div class="stat-item"><p>ምስሎች ብዛት</p><strong id="image-count">0</strong></div>
+        <div class="stat-item"><p>ቦታዎች ብዛት</p><strong id="location-count">0</strong></div>
+        <div class="stat-item"><p>የተመረጠው ቀን</p><strong id="date-range">-</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="image-modal">
+    <div class="modal-content">
+      <span class="modal-close" onclick="document.getElementById('image-modal').classList.remove('active')">&times;</span>
+      <div id="modal-image-content"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // -------------------- 🌍 ቅንጅቶች --------------------
+    const NASA_API_KEY = 'DEMO_KEY';   // የራስህን ኪይ አውጣ! api.nasa.gov
+    const API_BASE = 'https://api.nasa.gov/planetary/earth/imagery';
+
+    const locations = [
+      { name: "አዲስ አበባ", lat: 9.0320, lon: 38.7469 },
+      { name: "መቀሌ", lat: 13.4967, lon: 39.4753 },
+      { name: "አስመራ", lat: 15.3229, lon: 38.9251 },
+      { name: "ድሬዳዋ", lat: 9.6000, lon: 41.8500 }
+    ];
+
+    let map, allImages = [];
+
+    // ---------------- 📅 የቀን መጠየቂያ መሙያ ----------------
+    function populateYears() {
+      const sel = document.getElementById('year-select');
+      for (let y = 2018; y <= 2026; y++) {
+        sel.appendChild(new Option(y, y));
+      }
+    }
+
+    document.getElementById('year-select').addEventListener('change', function() {
+      const monthSel = document.getElementById('month-select');
+      monthSel.innerHTML = '<option value="">ወር</option>';
+      document.getElementById('day-select').innerHTML = '<option value="">ቀን</option>';
+      document.getElementById('day-select').disabled = true;
+      if (this.value) {
+        monthSel.disabled = false;
+        for (let m = 1; m <= 12; m++) {
+          const name = ['ጃን','ፌብ','ማርች','ኤፕሪል','ሜይ','ጁን','ጁላይ','ኦገስ','ሴፕቴ','ኦክቶ','ኖቬም','ዲሴም'][m-1];
+          monthSel.appendChild(new Option(name, m));
+        }
+      } else { monthSel.disabled = true; }
+    });
+
+    document.getElementById('month-select').addEventListener('change', function() {
+      const year = document.getElementById('year-select').value;
+      const daySel = document.getElementById('day-select');
+      daySel.innerHTML = '<option value="">ቀን</option>';
+      if (this.value && year) {
+        const days = new Date(year, this.value, 0).getDate();
+        for (let d = 1; d <= days; d++) daySel.appendChild(new Option(d, d));
+        daySel.disabled = false;
+      } else { daySel.disabled = true; }
+    });
+
+    // -------------------- 🗺️ ካርታ --------------------
+    function initMap() {
+      map = L.map('map').setView([9.5, 39.5], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap', maxZoom: 19
+      }).addTo(map);
+      locations.forEach(loc => L.marker([loc.lat, loc.lon]).addTo(map).bindPopup(`<b>${loc.name}</b>`));
+    }
+
+    // -------------------- 🖼️ ምስል URL መፍጠሪያ --------------------
+    function buildImageUrl(loc, dateStr) {
+      return `${API_BASE}?lon=${loc.lon}&lat=${loc.lat}&date=${dateStr}&api_key=${NASA_API_KEY}`;
+    }
+
+    // -------------------- 📊 ስታቲስቲክስ አዘምን --------------------
+    function updateStats(images) {
+      document.getElementById('image-count').textContent = images.length;
+      document.getElementById('location-count').textContent = new Set(images.map(i => i.location)).size;
+      const y = document.getElementById('year-select').value,
+            m = document.getElementById('month-select').value,
+            d = document.getElementById('day-select').value;
+      if (y && m && d) {
+        document.getElementById('date-range').textContent = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      }
+    }
+
+    // -------------------- 🖼️ ምስሎችን አሳይ --------------------
+    function displayImages(images) {
+      const gallery = document.getElementById('image-gallery');
+      gallery.innerHTML = '';
+      if (images.length === 0) {
+        gallery.innerHTML = '<div class="loading">ምንም ምስል የለም።</div>';
+        return;
+      }
+      images.forEach(img => {
+        const card = document.createElement('div');
+        card.className = 'image-card';
+        card.innerHTML = `
+          <img src="${img.url}" alt="${img.location}" 
+               onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect width=%22200%22 height=%22200%22 fill=%22%23ddd%22/%3E%3Ctext x=%2220%22 y=%22100%22 font-size=%2216%22%3Eምስል አልተገኘም%3C/text%3E%3C/svg%3E';">
+          <div class="image-card-info">
+            <p><strong>${img.location}</strong></p>
+            <p>ቀን፡ ${img.date}</p>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          const modal = document.getElementById('image-modal');
+          document.getElementById('modal-image-content').innerHTML = `
+            <h2>${img.location}</h2>
+            <img src="${img.url}" alt="${img.location}" style="max-width:100%; height:auto;"
+                 onerror="this.onerror=null; this.src='data:image/svg+xml,...';">
+            <p>${img.date} | 📍 ${img.lat.toFixed(4)}, ${img.lon.toFixed(4)}</p>
+          `;
+          modal.classList.add('active');
+        });
+        gallery.appendChild(card);
+      });
+    }
+
+    // -------------------- 🔍 ፍለጋ / ሁሉንም አሳይ --------------------
+    function searchImages() {
+      const y = document.getElementById('year-select').value,
+            m = document.getElementById('month-select').value,
+            d = document.getElementById('day-select').value,
+            loc = document.getElementById('location-select').value;
+      if (!y || !m || !d) { alert('እባክህ ዓመት፣ ወርና ቀን ምረጥ'); return; }
+      const date = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      let locs = loc ? locations.filter(l => l.name === loc) : locations;
+      allImages = locs.map(loc => ({
+        location: loc.name, lat: loc.lat, lon: loc.lon, date,
+        url: buildImageUrl(loc, date)
+      }));
+      displayImages(allImages);
+      updateStats(allImages);
+    }
+
+    function loadAllImages() {
+      const dates = ['2018-06-15', '2020-01-10', '2022-09-22', '2024-04-05'];
+      let imgs = [];
+      locations.forEach(loc => {
+        dates.forEach(date => {
+          imgs.push({
+            location: loc.name, lat: loc.lat, lon: loc.lon, date,
+            url: buildImageUrl(loc, date)
+          });
+        });
+      });
+      allImages = imgs;
+      displayImages(allImages);
+      updateStats(allImages);
+    }
+
+    // -------------------- 🚀 ማስጀመሪያ --------------------
+    window.onload = () => {
+      populateYears();
+      initMap();
+      document.getElementById('search-btn').addEventListener('click', searchImages);
+      document.getElementById('load-all-btn').addEventListener('click', loadAllImages);
+      document.getElementById('image-modal').addEventListener('click', function(e) {
+        if (e.target === this) this.classList.remove('active');
+      });
+    };
+  </script>
+</body>
+</html>
